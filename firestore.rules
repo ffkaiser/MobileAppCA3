@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function finite(value) {
+      return value is number && (value - value) == 0;
+    }
+
+    match /Customers/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['id', 'name', 'location', 'balance'])
+        && request.resource.data.id is int
+        && request.resource.data.id > 0
+        && id.matches('^[1-9][0-9]*$')
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.location is string && request.resource.data.location.size() > 0
+        && finite(request.resource.data.balance) && request.resource.data.balance > 0;
+    }
+
+    match /AssignmentMetadata/customers {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['lastId'])
+        && request.resource.data.lastId is int
+        && request.resource.data.lastId >= 5;
+    }
+
+    match /AccelerationSamples/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['value', 'capturedAt'])
+        && finite(request.resource.data.value) && request.resource.data.value >= 0
+        && request.resource.data.capturedAt == request.time;
+    }
+  }
+}
